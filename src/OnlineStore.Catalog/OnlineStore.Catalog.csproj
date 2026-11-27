@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OnlineStore.Contracts\OnlineStore.Contracts.csproj" />
+    <ProjectReference Include="..\OnlineStore.Data\OnlineStore.Data.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,51 +1,161 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using OnlineStore.Contracts.Common;
 using OnlineStore.Contracts.Products;
+using OnlineStore.Data;
+using OnlineStore.Data.Entities;
 
 namespace OnlineStore.Catalog;
 
 public class ProductService : IProductService
 {
-    private readonly List<Product> _products;
+    private readonly IDbContextFactory<StoreDbContext> _factory;
     private readonly ILogger<ProductService> _logger;
 
-    public ProductService(ILogger<ProductService> logger)
+    public ProductService(IDbContextFactory<StoreDbContext> factory, ILogger<ProductService> logger)
     {
+        _factory = factory;
         _logger = logger;
-        _products = new List<Product>
-        {
-            new Product { Id = Guid.Parse("11111111-1111-1111-1111-111111111111"), Name = "Смартфон", Category = "Электроника", Price = 50000, StockQuantity = 10 },
-            new Product { Id = Guid.Parse("22222222-2222-2222-2222-222222222222"), Name = "Ноутбук", Category = "Электроника", Price = 80000, StockQuantity = 5 },
-            new Product { Id = Guid.Parse("33333333-3333-3333-3333-333333333333"), Name = "Наушники", Category = "Аксессуары", Price = 5000, StockQuantity = 0 }
-        };
     }
 
-    public Task<ProductDto?> GetProductAsync(Guid productId, CancellationToken cancellationToken = default)
+    public async Task<ProductDto?> GetProductAsync(Guid productId, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Запрос товара {ProductId}", productId);
-        var product = _products.FirstOrDefault(p => p.Id == productId);
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var product = await context.Products
+            .Include(p => p.Category)
+            .FirstOrDefaultAsync(p => p.Id == productId, cancellationToken);
+
         if (product == null)
         {
             _logger.LogWarning("Товар {ProductId} не найден", productId);
-            return Task.FromResult<ProductDto?>(null);
+            return null;
         }
 
-        return Task.FromResult<ProductDto?>(new ProductDto(
-            product.Id, product.Name, product.Category, product.Price, product.StockQuantity));
+        return ToDto(product);
     }
 
-    public Task<bool> CheckStockAsync(Guid productId, int quantity, CancellationToken cancellationToken = default)
+    public async Task<bool> CheckStockAsync(Guid productId, int quantity, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Проверка остатка товара {ProductId}, количество {Quantity}", productId, quantity);
-        var product = _products.FirstOrDefault(p => p.Id == productId);
-        if (product == null)
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var stock = await context.Products
+            .Where(p => p.Id == productId)
+            .Select(p => (int?)p.StockQuantity)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (stock == null)
         {
             _logger.LogWarning("Товар {ProductId} не найден при проверке остатка", productId);
-            return Task.FromResult(false);
+            return false;
         }
 
-        var hasStock = product.StockQuantity >= quantity;
+        var hasStock = stock.Value >= quantity;
         _logger.LogInformation("Товар {ProductId}: остаток {Stock}, запрошено {Quantity}, результат {HasStock}",
-            productId, product.StockQuantity, quantity, hasStock);
-        return Task.FromResult(hasStock);
+            productId, stock.Value, quantity, hasStock);
+        return hasStock;
+    }
+
+    public async Task<IReadOnlyList<ProductDto>> GetProductsAsync(string? search, Guid? categoryId, CancellationToken cancellationToken = default)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var query = context.Products.Include(p => p.Category).AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var text = search.Trim().ToLower();
+            query = query.Where(p => p.Name.ToLower().Contains(text));
+        }
+
+        if (categoryId.HasValue)
+        {
+            query = query.Where(p => p.CategoryId == categoryId.Value);
+        }
+
+        var products = await query.OrderBy(p => p.Name).ToListAsync(cancellationToken);
+        return products.Select(ToDto).ToList();
+    }
+
+    public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var categories = await context.Categories.OrderBy(c => c.Name).ToListAsync(cancellationToken);
+        return categories.Select(c => new CategoryDto(c.Id, c.Name)).ToList();
+    }
+
+    public async Task<ServiceResult<ProductDto>> SaveProductAsync(SaveProductRequest request, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            return ServiceResult<ProductDto>.Fail("Укажите название товара");
+        }
+
+        if (request.Price <= 0)
+        {
+            return ServiceResult<ProductDto>.Fail("Цена должна быть больше нуля");
+        }
+
+        if (request.StockQuantity < 0)
+        {
+            return ServiceResult<ProductDto>.Fail("Остаток не может быть отрицательным");
+        }
+
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var category = await context.Categories.FirstOrDefaultAsync(c => c.Id == request.CategoryId, cancellationToken);
+        if (category == null)
+        {
+            return ServiceResult<ProductDto>.Fail("Выберите категорию");
+        }
+
+        Product? product;
+        if (request.Id.HasValue)
+        {
+            product = await context.Products.FirstOrDefaultAsync(p => p.Id == request.Id.Value, cancellationToken);
+            if (product == null)
+            {
+                return ServiceResult<ProductDto>.Fail("Товар не найден");
+            }
+        }
+        else
+        {
+            product = new Product { Id = Guid.NewGuid() };
+            context.Products.Add(product);
+        }
+
+        product.Name = request.Name.Trim();
+        product.CategoryId = category.Id;
+        product.Category = category;
+        product.Price = request.Price;
+        product.StockQuantity = request.StockQuantity;
+
+        await context.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("Товар {ProductId} сохранён", product.Id);
+        return ServiceResult<ProductDto>.Ok(ToDto(product));
+    }
+
+    public async Task<ServiceResult<bool>> DeleteProductAsync(Guid productId, CancellationToken cancellationToken = default)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var product = await context.Products.FirstOrDefaultAsync(p => p.Id == productId, cancellationToken);
+        if (product == null)
+        {
+            return ServiceResult<bool>.Fail("Товар не найден");
+        }
+
+        var inOrders = await context.OrderItems.AnyAsync(i => i.ProductId == productId, cancellationToken);
+        if (inOrders)
+        {
+            return ServiceResult<bool>.Fail("Товар есть в заказах, удалить его нельзя");
+        }
+
+        context.Products.Remove(product);
+        await context.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("Товар {ProductId} удалён", productId);
+        return ServiceResult<bool>.Ok(true);
+    }
+
+    private static ProductDto ToDto(Product product)
+    {
+        return new ProductDto(product.Id, product.Name, product.CategoryId, product.Category.Name, product.Price, product.StockQuantity);
     }
 }
