@@ -6,6 +6,7 @@
     <Project Path="src/OnlineStore.Contracts/OnlineStore.Contracts.csproj" />
     <Project Path="src/OnlineStore.Data/OnlineStore.Data.csproj" />
     <Project Path="src/OnlineStore.Orders/OnlineStore.Orders.csproj" />
+    <Project Path="src/OnlineStore.Wpf/OnlineStore.Wpf.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OnlineStore.IntegrationTests/OnlineStore.IntegrationTests.csproj" />
