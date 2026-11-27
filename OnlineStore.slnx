@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/OnlineStore.Api/OnlineStore.Api.csproj" />
+    <Project Path="src/OnlineStore.Auth/OnlineStore.Auth.csproj" />
     <Project Path="src/OnlineStore.Catalog/OnlineStore.Catalog.csproj" />
     <Project Path="src/OnlineStore.Contracts/OnlineStore.Contracts.csproj" />
+    <Project Path="src/OnlineStore.Data/OnlineStore.Data.csproj" />
     <Project Path="src/OnlineStore.Orders/OnlineStore.Orders.csproj" />
   </Folder>
   <Folder Name="/tests/">

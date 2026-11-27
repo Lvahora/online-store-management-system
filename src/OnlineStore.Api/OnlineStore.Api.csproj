@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\OnlineStore.Auth\OnlineStore.Auth.csproj" />
     <ProjectReference Include="..\OnlineStore.Catalog\OnlineStore.Catalog.csproj" />
     <ProjectReference Include="..\OnlineStore.Orders\OnlineStore.Orders.csproj" />
   </ItemGroup>
