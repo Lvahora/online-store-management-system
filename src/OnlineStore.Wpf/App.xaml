@@ -1,0 +1,21 @@
+<Application x:Class="OnlineStore.Wpf.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inf="clr-namespace:OnlineStore.Wpf.Infrastructure"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <inf:MoneyConverter x:Key="MoneyConverter" />
+            <inf:DateTimeConverter x:Key="DateTimeConverter" />
+            <inf:StatusTitleConverter x:Key="StatusTitleConverter" />
+            <inf:StatusBrushConverter x:Key="StatusBrushConverter" />
+            <inf:StockBrushConverter x:Key="StockBrushConverter" />
+            <inf:NullToCollapsedConverter x:Key="NullToCollapsedConverter" />
+            <inf:NullToVisibleConverter x:Key="NullToVisibleConverter" />
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
