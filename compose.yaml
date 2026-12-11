@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: online_store
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "15432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d online_store"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - storenet
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=online_store;Username=postgres;Password=postgres"
+      Jwt__Key: "docker_secret_key_at_least_32_characters_long!!"
+      Jwt__Issuer: "OnlineStore"
+      Jwt__Audience: "OnlineStoreClients"
+      Seed__AdminPassword: "admin123"
+      Seed__ManagerPassword: "manager123"
+    ports:
+      - "5050:8080"
+    networks:
+      - storenet
+
+networks:
+  storenet:
+    driver: bridge
+
+volumes:
+  pgdata:
