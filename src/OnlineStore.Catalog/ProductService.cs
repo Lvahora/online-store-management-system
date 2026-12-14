@@ -38,6 +38,7 @@ public class ProductService : IProductService
     public async Task<bool> CheckStockAsync(Guid productId, int quantity, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Проверка остатка товара {ProductId}, количество {Quantity}", productId, quantity);
+        if (quantity <= 0) return false;
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
         var stock = await context.Products
             .Where(p => p.Id == productId)
