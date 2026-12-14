@@ -31,7 +31,6 @@ public static class PasswordHasher
 
     private static byte[] Derive(string password, byte[] salt, int length)
     {
-        using var derive = new Rfc2898DeriveBytes(password, salt, Iterations, HashAlgorithmName.SHA256);
-        return derive.GetBytes(length);
+        return Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, length);
     }
 }

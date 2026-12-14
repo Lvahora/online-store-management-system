@@ -36,18 +36,23 @@ public class CustomerService : ICustomerService
 
     public async Task<ServiceResult<CustomerDto>> SaveCustomerAsync(SaveCustomerRequest request, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(request.FullName))
+        if (string.IsNullOrWhiteSpace(request.FullName) || request.FullName.Trim().Length > 200)
         {
-            return ServiceResult<CustomerDto>.Fail("Укажите имя клиента");
+            return ServiceResult<CustomerDto>.Fail("Имя обязательно (до 200 символов)");
         }
 
-        if (string.IsNullOrWhiteSpace(request.Email) || !request.Email.Contains('@'))
+        var email = request.Email?.Trim() ?? string.Empty;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$") || email.Length > 200)
         {
             return ServiceResult<CustomerDto>.Fail("Укажите корректный email");
         }
 
+        if ((request.Phone?.Length ?? 0) > 40 || (request.City?.Length ?? 0) > 100)
+        {
+            return ServiceResult<CustomerDto>.Fail("Телефон до 40 символов, город до 100 символов");
+        }
+
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
-        var email = request.Email.Trim();
         var duplicate = await context.Customers.AnyAsync(c => c.Email == email && c.Id != request.Id, cancellationToken);
         if (duplicate)
         {

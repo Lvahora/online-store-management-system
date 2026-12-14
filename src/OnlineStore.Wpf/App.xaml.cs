@@ -23,7 +23,12 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-
+        AsyncCommand.ErrorHandler = ex => ShowFatal($"Ошибка операции: {ex.GetBaseException().Message}");
+        DispatcherUnhandledException += (s, args) =>
+        {
+            args.Handled = true;
+            ShowFatal($"Непредвиденная ошибка: {args.Exception.GetBaseException().Message}");
+        };
         var configuration = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile("appsettings.json", optional: false)
