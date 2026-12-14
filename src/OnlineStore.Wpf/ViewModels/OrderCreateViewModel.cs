@@ -42,6 +42,8 @@ public class OrderCreateViewModel : ObservableObject
         Products = products.Where(p => p.StockQuantity > 0).ToList();
         AddLineCommand = new RelayCommand(_ => AddLine());
         RemoveLineCommand = new RelayCommand(_ => RemoveLine(), _ => SelectedLine != null);
+        IncreaseCommand = new RelayCommand(_ => ChangeQuantity(SelectedLine, 1), _ => SelectedLine != null);
+        DecreaseCommand = new RelayCommand(_ => ChangeQuantity(SelectedLine, -1), _ => SelectedLine != null);
         CreateCommand = new AsyncCommand(CreateAsync);
         CancelCommand = new RelayCommand(_ => CloseRequested?.Invoke(false));
     }
@@ -49,13 +51,13 @@ public class OrderCreateViewModel : ObservableObject
     public event Action<bool>? CloseRequested;
 
     public IReadOnlyList<CustomerDto> Customers { get; }
-
     public IReadOnlyList<ProductDto> Products { get; }
-
     public ObservableCollection<OrderLine> Lines { get; } = new();
 
     public RelayCommand AddLineCommand { get; }
     public RelayCommand RemoveLineCommand { get; }
+    public RelayCommand IncreaseCommand { get; }
+    public RelayCommand DecreaseCommand { get; }
     public AsyncCommand CreateCommand { get; }
     public RelayCommand CancelCommand { get; }
 
@@ -131,6 +133,28 @@ public class OrderCreateViewModel : ObservableObject
             Lines.Remove(SelectedLine);
             OnPropertyChanged(nameof(Total));
         }
+    }
+
+    public void ChangeQuantity(OrderLine line, int delta)
+    {
+        if (line == null) return;
+        var newQty = line.Quantity + delta;
+        if (newQty <= 0)
+        {
+            Lines.Remove(line);
+            OnPropertyChanged(nameof(Total));
+            return;
+        }
+        var product = Products.FirstOrDefault(p => p.Id == line.ProductId);
+        if (product != null && newQty > product.StockQuantity)
+        {
+            Error = $"Недостаточно товара «{product.Name}», доступно {product.StockQuantity}";
+            return;
+        }
+        Lines.Remove(line);
+        Lines.Add(new OrderLine(product!, newQty));
+        Error = null;
+        OnPropertyChanged(nameof(Total));
     }
 
     private async Task CreateAsync(object? parameter)

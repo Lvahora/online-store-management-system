@@ -45,7 +45,22 @@
                 <DataGrid Style="{StaticResource DataTable}" ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Товар" Binding="{Binding Name}" Width="*" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Кол-во" Binding="{Binding Quantity}" Width="80" ElementStyle="{StaticResource CellMonoRight}" />
+                        <DataGridTemplateColumn Header="Кол-во" Width="120">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Content="−" Width="24" Height="24" Padding="0"
+                                Command="{Binding DataContext.DecreaseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}" />
+                                        <TextBlock Text="{Binding Quantity}" Width="32" TextAlignment="Center"
+                                   Style="{StaticResource CellMonoRight}" VerticalAlignment="Center" />
+                                        <Button Content="+" Width="24" Height="24" Padding="0"
+                                Command="{Binding DataContext.IncreaseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Сумма" Binding="{Binding Sum, Converter={StaticResource MoneyConverter}}" Width="130" ElementStyle="{StaticResource CellMonoRight}" />
                     </DataGrid.Columns>
                 </DataGrid>
