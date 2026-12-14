@@ -26,36 +26,21 @@ public class RelayCommand : ICommand
 
 public class AsyncCommand : ICommand
 {
+    public static Action<Exception>? ErrorHandler;
     private readonly Func<object?, Task> _execute;
     private readonly Func<object?, bool>? _canExecute;
     private bool _running;
-
     public AsyncCommand(Func<object?, Task> execute, Func<object?, bool>? canExecute = null)
-    {
-        _execute = execute;
-        _canExecute = canExecute;
-    }
-
+    { _execute = execute; _canExecute = canExecute; }
     public event EventHandler? CanExecuteChanged
-    {
-        add => CommandManager.RequerySuggested += value;
-        remove => CommandManager.RequerySuggested -= value;
-    }
-
+    { add => CommandManager.RequerySuggested += value; remove => CommandManager.RequerySuggested -= value; }
     public bool CanExecute(object? parameter) => !_running && (_canExecute?.Invoke(parameter) ?? true);
-
     public async void Execute(object? parameter)
     {
-        _running = true;
-        CommandManager.InvalidateRequerySuggested();
-        try
-        {
-            await _execute(parameter);
-        }
-        finally
-        {
-            _running = false;
-            CommandManager.InvalidateRequerySuggested();
-        }
+        _running = true; CommandManager.InvalidateRequerySuggested();
+        try { await _execute(parameter); }
+        catch (Exception ex) { ErrorHandler?.Invoke(ex); }
+        finally { _running = false; CommandManager.InvalidateRequerySuggested(); }
     }
 }
+

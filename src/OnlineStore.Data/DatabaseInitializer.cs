@@ -10,40 +10,66 @@ public static class DatabaseInitializer
     public static async Task InitializeAsync(IDbContextFactory<StoreDbContext> factory, CancellationToken cancellationToken = default)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
-        await context.Database.EnsureCreatedAsync(cancellationToken);
 
-        if (await context.Categories.AnyAsync(cancellationToken))
+        // Схема: на реальной PostgreSQL — миграции, в тестах (InMemory) — EnsureCreated.
+        if (context.Database.IsRelational())
+        {
+            await context.Database.MigrateAsync(cancellationToken);
+        }
+        else
+        {
+            await context.Database.EnsureCreatedAsync(cancellationToken);
+        }
+
+        // 1. Обязательные учётные записи — независимо от остальных данных.
+        if (!await context.Users.AnyAsync(cancellationToken))
+        {
+            var adminPassword = Environment.GetEnvironmentVariable("Seed__AdminPassword") ?? "admin123";
+            var managerPassword = Environment.GetEnvironmentVariable("Seed__ManagerPassword") ?? "manager123";
+            context.Users.AddRange(
+                new AppUser { Id = Guid.NewGuid(), Login = "admin", PasswordHash = PasswordHasher.Hash(adminPassword), FullName = "Алексей Иванов", Role = UserRoles.Admin },
+                new AppUser { Id = Guid.NewGuid(), Login = "manager", PasswordHash = PasswordHasher.Hash(managerPassword), FullName = "Ирина Петрова", Role = UserRoles.Manager });
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        // 2. Справочники (категории) — отдельный независимый блок.
+        if (!await context.Categories.AnyAsync(cancellationToken))
+        {
+            context.Categories.AddRange(
+                new Category { Id = Guid.NewGuid(), Name = "Электроника" },
+                new Category { Id = Guid.NewGuid(), Name = "Аксессуары" },
+                new Category { Id = Guid.NewGuid(), Name = "Дом и кухня" },
+                new Category { Id = Guid.NewGuid(), Name = "Спорт" },
+                new Category { Id = Guid.NewGuid(), Name = "Книги" });
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        // 3. Демонстрационные данные — только если каталог пуст.
+        if (await context.Products.AnyAsync(cancellationToken))
         {
             return;
         }
 
-        var categories = new[]
-        {
-            new Category { Id = Guid.NewGuid(), Name = "Электроника" },
-            new Category { Id = Guid.NewGuid(), Name = "Аксессуары" },
-            new Category { Id = Guid.NewGuid(), Name = "Дом и кухня" },
-            new Category { Id = Guid.NewGuid(), Name = "Спорт" },
-            new Category { Id = Guid.NewGuid(), Name = "Книги" }
-        };
-        context.Categories.AddRange(categories);
+        var categories = await context.Categories.ToListAsync(cancellationToken);
+        Category Cat(string name) => categories.First(c => c.Name == name);
 
         var products = new[]
         {
-            NewProduct("11111111-1111-1111-1111-111111111111", "Смартфон", categories[0], 50000, 10),
-            NewProduct("22222222-2222-2222-2222-222222222222", "Ноутбук", categories[0], 80000, 5),
-            NewProduct("33333333-3333-3333-3333-333333333333", "Наушники", categories[1], 5000, 0),
-            NewProduct(null, "Планшет", categories[0], 35000, 8),
-            NewProduct(null, "Умные часы", categories[0], 12000, 14),
-            NewProduct(null, "Чехол для смартфона", categories[1], 900, 60),
-            NewProduct(null, "Зарядное устройство", categories[1], 1500, 3),
-            NewProduct(null, "Кофемашина", categories[2], 24000, 6),
-            NewProduct(null, "Электрический чайник", categories[2], 2900, 22),
-            NewProduct(null, "Блендер", categories[2], 4500, 2),
-            NewProduct(null, "Коврик для йоги", categories[3], 1800, 31),
-            NewProduct(null, "Гантели 5 кг", categories[3], 2200, 12),
-            NewProduct(null, "Велосипедный шлем", categories[3], 3400, 4),
-            NewProduct(null, "Чистый код", categories[4], 1600, 18),
-            NewProduct(null, "Рефакторинг", categories[4], 1900, 9)
+            NewProduct("11111111-1111-1111-1111-111111111111", "Смартфон", Cat("Электроника"), 50000, 10),
+            NewProduct("22222222-2222-2222-2222-222222222222", "Ноутбук", Cat("Электроника"), 80000, 5),
+            NewProduct("33333333-3333-3333-3333-333333333333", "Наушники", Cat("Аксессуары"), 5000, 0),
+            NewProduct(null, "Планшет", Cat("Электроника"), 35000, 8),
+            NewProduct(null, "Умные часы", Cat("Электроника"), 12000, 14),
+            NewProduct(null, "Чехол для смартфона", Cat("Аксессуары"), 900, 60),
+            NewProduct(null, "Зарядное устройство", Cat("Аксессуары"), 1500, 3),
+            NewProduct(null, "Кофемашина", Cat("Дом и кухня"), 24000, 6),
+            NewProduct(null, "Электрический чайник", Cat("Дом и кухня"), 2900, 22),
+            NewProduct(null, "Блендер", Cat("Дом и кухня"), 4500, 2),
+            NewProduct(null, "Коврик для йоги", Cat("Спорт"), 1800, 31),
+            NewProduct(null, "Гантели 5 кг", Cat("Спорт"), 2200, 12),
+            NewProduct(null, "Велосипедный шлем", Cat("Спорт"), 3400, 4),
+            NewProduct(null, "Чистый код", Cat("Книги"), 1600, 18),
+            NewProduct(null, "Рефакторинг", Cat("Книги"), 1900, 9)
         };
         context.Products.AddRange(products);
 
@@ -62,15 +88,13 @@ public static class DatabaseInitializer
         };
         context.Customers.AddRange(customers);
 
-        context.Users.AddRange(
-            new AppUser { Id = Guid.NewGuid(), Login = "admin", PasswordHash = PasswordHasher.Hash("admin123"), FullName = "Алексей Иванов", Role = UserRoles.Admin },
-            new AppUser { Id = Guid.NewGuid(), Login = "manager", PasswordHash = PasswordHasher.Hash("manager123"), FullName = "Ирина Петрова", Role = UserRoles.Manager });
-
         await context.SaveChangesAsync(cancellationToken);
 
         var random = new Random(2026);
         var today = DateTime.UtcNow.Date;
-        var sellable = products.Where(p => p.StockQuantity > 0 || p.Name == "Наушники").ToArray();
+        // В историю продаж попадают только товары с положительным остатком:
+        // текущий остаток — это состояние склада после истории продаж.
+        var sellable = products.Where(p => p.StockQuantity > 0).ToArray();
 
         for (var day = 59; day >= 0; day--)
         {
