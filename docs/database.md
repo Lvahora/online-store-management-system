@@ -1,48 +1,29 @@
 # База данных
 
-СУБД: PostgreSQL. База `online_store`. Схема создаётся из моделей EF Core при первом запуске, затем `DatabaseInitializer` заполняет её тестовыми данными.
+## Схема
 
-![ER-диаграмма](images/diagrams/er.png)
+### Таблицы
+| Таблица | Описание | Ключевые ограничения |
+|---------|----------|---------------------|
+| `categories` | Категории товаров | Уникальное имя |
+| `products` | Товары | CHECK: остаток ≥ 0, цена > 0; токен конкурентности на `StockQuantity` |
+| `customers` | Клиенты | Уникальный email |
+| `orders` | Заказы | CHECK: сумма ≥ 0; токен конкурентности на `Status` |
+| `order_items` | Позиции заказа | CHECK: количество > 0, цена ≥ 0 |
+| `users` | Пользователи системы | Уникальный логин |
 
-## Таблицы
+## Миграции
+Схема управляется миграциями EF Core:
 
-![Список таблиц](images/db/db-tables.png)
+```bash
+dotnet ef migrations add <Name> -p src/OnlineStore.Data -s src/OnlineStore.Api
+dotnet ef database update
+```
 
-### categories
+## Начальное заполнение
+`DatabaseInitializer` создаёт данные по независимым блокам:
+1. Учётные записи (admin/manager) — если таблица `users` пуста.
+2. Категории — если справочник `categories` пуст.
+3. Демо-товары, клиенты, историю заказов за 60 дней — если каталог `products` пуст.
 
-![categories](images/db/db-categories.png)
-
-### products
-
-![products](images/db/db-products.png)
-
-### customers
-
-![customers](images/db/db-customers.png)
-
-### orders
-
-![orders](images/db/db-orders.png)
-
-### order_items
-
-Название и цена товара копируются в строку заказа, поэтому история не меняется при изменении каталога.
-
-![order_items](images/db/db-order-items.png)
-
-### users
-
-Пароль хранится в виде хеша PBKDF2 с солью.
-
-![users](images/db/db-users.png)
-
-## Связи
-
-- `products.CategoryId` → `categories.Id`, удаление категории с товарами запрещено;
-- `orders.CustomerId` → `customers.Id`, удаление клиента с заказами запрещено;
-- `order_items.OrderId` → `orders.Id`, при удалении заказа позиции удаляются каскадом;
-- `orders.Number` — уникальный сквозной номер заказа.
-
-## Статусы заказа
-
-`New` → `Processing` → `Shipped` → `Delivered`; из `New` и `Processing` заказ можно отменить (`Cancelled`).
+Пароли сотрудников задаются через переменные окружения `Seed__AdminPassword` и `Seed__ManagerPassword` (по умолчанию `admin123` и `manager123`).
