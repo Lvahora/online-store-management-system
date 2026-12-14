@@ -80,4 +80,31 @@ public class ProductServiceTests
         var result = await _service.DeleteProductAsync(Smartphone);
         Assert.False(result.IsSuccess);
     }
+    [Fact]
+    public async Task CheckStock_ZeroQuantity_ReturnsFalse()
+    {
+        Assert.False(await _service.CheckStockAsync(Smartphone, 0));
+    }
+
+    [Fact]
+    public async Task CheckStock_NegativeQuantity_ReturnsFalse()
+    {
+        Assert.False(await _service.CheckStockAsync(Smartphone, -1));
+    }
+
+    [Fact]
+    public async Task SaveProduct_EmptyName_ReturnsError()
+    {
+        var categories = await _service.GetCategoriesAsync();
+        var result = await _service.SaveProductAsync(new SaveProductRequest(null, "", categories[0].Id, 100, 5));
+        Assert.False(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task SaveProduct_ZeroPrice_ReturnsError()
+    {
+        var categories = await _service.GetCategoriesAsync();
+        var result = await _service.SaveProductAsync(new SaveProductRequest(null, "Тест", categories[0].Id, 0, 5));
+        Assert.False(result.IsSuccess);
+    }
 }

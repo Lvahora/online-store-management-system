@@ -73,7 +73,26 @@ public class OrderIntegrationTests : IClassFixture<OrderIntegrationTests.ApiFact
         var resp = await client.PostAsJsonAsync("/api/auth/login", new { Login = "admin", Password = "wrong" });
         Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
     }
+    [Fact]
+    public async Task Login_CorrectCredentials_ReturnsToken()
+    {
+        var client = _factory.CreateClient();
+        var resp = await client.PostAsJsonAsync("/api/auth/login", new { Login = "admin", Password = "admin123" });
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var body = await resp.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(body);
+        Assert.NotEmpty(body!.Token);
+    }
 
+    [Fact]
+    public async Task CreateOrder_WithToken_ReturnsOk()
+    {
+        var client = await AuthClient();
+        var req = new CreateOrderRequest(_customerId,
+            new List<OrderItemRequest> { new(Guid.Parse("11111111-1111-1111-1111-111111111111"), 1) });
+        var resp = await client.PostAsJsonAsync("/api/orders", req);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+    }
     public class ApiFactory : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)

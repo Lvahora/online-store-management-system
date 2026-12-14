@@ -145,4 +145,37 @@ public class OrderServiceTests
         var stock = await context.Products.Where(p => p.Id == Smartphone).Select(p => p.StockQuantity).FirstAsync();
         Assert.Equal(10, stock);
     }
+    [Fact]
+    public async Task CreateOrder_ExactStockQuantity_Succeeds()
+    {
+        // Остаток 10, заказываем ровно 10 — должно пройти
+        var request = new CreateOrderRequest(_customerId, new List<OrderItemRequest> { new(Smartphone, 10) });
+        var result = await _service.CreateOrderAsync(request);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task CreateOrder_OneMoreThanStock_ReturnsError()
+    {
+        // Остаток 10, заказываем 11 — должно отказать
+        var request = new CreateOrderRequest(_customerId, new List<OrderItemRequest> { new(Smartphone, 11) });
+        var result = await _service.CreateOrderAsync(request);
+        Assert.False(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task CancelOrder_ReturnsStockToOriginal()
+    {
+        // Создаём заказ, отменяем, остаток должен вернуться к исходному
+        var request = new CreateOrderRequest(_customerId, new List<OrderItemRequest> { new(Smartphone, 5) });
+        var created = await _service.CreateOrderAsync(request);
+        Assert.True(created.IsSuccess);
+
+        var result = await _service.ChangeStatusAsync(created.Value!.Id, OrderStatuses.Cancelled);
+        Assert.True(result.IsSuccess);
+
+        await using var context = await _factory.CreateDbContextAsync();
+        var stock = await context.Products.Where(p => p.Id == Smartphone).Select(p => p.StockQuantity).FirstAsync();
+        Assert.Equal(10, stock);
+    }
 }

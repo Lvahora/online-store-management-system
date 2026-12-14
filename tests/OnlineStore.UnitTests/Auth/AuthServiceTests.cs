@@ -31,4 +31,18 @@ public class AuthServiceTests
         var result = await _service.LoginAsync("", "admin123");
         Assert.False(result.IsSuccess);
     }
+    [Fact]
+    public async Task Login_EmptyPassword_ReturnsError()
+    {
+        var result = await _service.LoginAsync("admin", "");
+        Assert.False(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Login_Manager_CorrectPassword_ReturnsUser()
+    {
+        var result = await _service.LoginAsync("manager", "manager123");
+        Assert.True(result.IsSuccess);
+        Assert.Equal(UserRoles.Manager, result.Value!.Role);
+    }
 }
