@@ -128,7 +128,9 @@ public class ProductService : IProductService
         product.Price = request.Price;
         product.StockQuantity = request.StockQuantity;
 
-        await context.SaveChangesAsync(cancellationToken);
+        try { await context.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException) { return ServiceResult<ProductDto>.Fail("Товар уже изменён другим пользователем. Обновите данные и повторите"); }
+        catch (DbUpdateException) { return ServiceResult<ProductDto>.Fail("Не удалось сохранить товар: проверьте данные"); }
         _logger.LogInformation("Товар {ProductId} сохранён", product.Id);
         return ServiceResult<ProductDto>.Ok(ToDto(product));
     }
