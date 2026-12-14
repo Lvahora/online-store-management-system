@@ -43,8 +43,8 @@ public class StatisticsService : IStatisticsService
 
         var top = current
             .SelectMany(o => o.Items)
-            .GroupBy(i => i.ProductName)
-            .Select(g => new TopProductDto(g.Key, g.Sum(i => i.Quantity), g.Sum(i => i.Quantity * i.Price)))
+            .GroupBy(i => i.ProductId)
+            .Select(g => new TopProductDto(g.First().ProductName, g.Sum(i => i.Quantity), g.Sum(i => i.Quantity * i.Price)))
             .OrderByDescending(t => t.Revenue)
             .Take(5)
             .ToList();
