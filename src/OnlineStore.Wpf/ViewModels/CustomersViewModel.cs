@@ -18,8 +18,8 @@ public class CustomersViewModel : ObservableObject, IPage
         _customerService = customerService;
         _dialogs = dialogs;
         Session = session;
-        AddCommand = new AsyncCommand(_ => AddAsync());
-        EditCommand = new AsyncCommand(_ => EditAsync(), _ => Selected != null);
+        AddCommand = new AsyncCommand(_ => AddAsync(), _ => session.IsAdmin);
+        EditCommand = new AsyncCommand(_ => EditAsync(), _ => session.IsAdmin && Selected != null);
         DeleteCommand = new AsyncCommand(_ => DeleteAsync(), _ => session.IsAdmin && Selected != null);
     }
 

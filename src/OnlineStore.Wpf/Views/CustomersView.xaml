@@ -16,8 +16,8 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button Content="Удалить" Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" Margin="0,0,8,0" Visibility="{Binding Session.IsAdmin, Converter={StaticResource BoolToVisibility}}" />
-                <Button Content="Изменить" Style="{StaticResource SecondaryButton}" Command="{Binding EditCommand}" Margin="0,0,8,0" />
-                <Button Style="{StaticResource PrimaryButton}" Command="{Binding AddCommand}">
+                <Button Content="Изменить" Style="{StaticResource SecondaryButton}" Command="{Binding EditCommand}" Margin="0,0,8,0" Visibility="{Binding Session.IsAdmin, Converter={StaticResource BoolToVisibility}}" />
+                <Button Style="{StaticResource PrimaryButton}" Command="{Binding AddCommand}" Visibility="{Binding Session.IsAdmin, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">
                         <c:Icon Data="{StaticResource IconPlus}" Size="16" Foreground="#FFFFFF" />
                         <TextBlock Text="Добавить клиента" Margin="8,0,0,0" />
